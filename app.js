@@ -69,6 +69,9 @@ if (window.top !== window.self) { try { window.top.location.replace(window.self.
     }
     const ask = () => { if (!queued) { queued = true; requestAnimationFrame(look); } };
     addEventListener('scroll', ask, { passive: true }); addEventListener('resize', ask); look();
+    const open = () => setTimeout(() => stage.classList.add('go'), 200);
+    if (document.readyState === 'complete') open(); else addEventListener('load', open);
+    setTimeout(open, 2500); // a slow video must not hold it back
   })();
 
   // copy buttons
