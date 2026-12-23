@@ -27,35 +27,49 @@ if (window.top !== window.self) { try { window.top.location.replace(window.self.
     document.querySelectorAll('.rv').forEach((el) => io.observe(el));
   } else { document.documentElement.classList.remove('js'); }
 
-  // hero demo: words are "heard", then the verse appears
-  const demos = [
-    { heard: ['turn', 'with', 'me', 'to', 'John', 'three', 'sixteen'], ref: 'John 3:16', from: 4, text: 'For God so loved the world, that he gave his only begotten Son, that whosoever believeth in him should not perish, but have everlasting life.' },
-    { heard: ['the', 'Bible', 'says', 'in', 'Romans', 'eight', 'twenty', 'eight'], ref: 'Romans 8:28', from: 4, text: 'And we know that all things work together for good to them that love God, to them who are the called according to his purpose.' },
-    { heard: ['find', 'but', 'God', 'commendeth', 'his', 'love'], ref: 'Romans 5:8', from: 0, text: 'But God commendeth his love toward us, in that, while we were yet sinners, Christ died for us.' },
-    { heard: ['First', 'Corinthians', 'thirteen', 'four'], ref: '1 Corinthians 13:4', from: 0, text: 'Charity suffereth long, and is kind; charity envieth not; charity vaunteth not itself, is not puffed up,' },
-  ];
-  const dv = document.getElementById('demoVerse'), dr = document.getElementById('demoRef'), dh = document.getElementById('demoHeard');
-  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let di = 1;
-  function runDemo() {
-    const d = demos[di % demos.length]; di++;
-    dv.classList.add('hide'); dr.classList.add('hide');
-    let k = 0;
-    dh.textContent = 'Listening…';
-    const tick = setInterval(() => {
-      k++;
-      dh.replaceChildren(...d.heard.slice(0, k).flatMap((w, i) => {
-        const node = i >= d.from ? Object.assign(document.createElement('mark'), { textContent: w }) : document.createTextNode(w);
+  // the scrolling first page: the step nearest the reading line sets the picture
+  (() => {
+    const stage = document.getElementById('stage'), bubble = document.getElementById('bubble'), key = document.getElementById('keycap');
+    const beats = [...document.querySelectorAll('.beat')], go = document.querySelectorAll('.places a');
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const phone = window.matchMedia('(max-width: 860px)');
+    let now = beats[0], timers = [];
+    const later = (f, ms) => timers.push(setTimeout(f, still ? 0 : ms));
+    function words(list, n, from) {
+      bubble.replaceChildren(...list.slice(0, n).flatMap((w, i) => {
+        const node = i >= from ? Object.assign(document.createElement('mark'), { textContent: w }) : document.createTextNode(w);
         return i ? [document.createTextNode(' '), node] : [node];
       }));
-      if (k >= d.heard.length) {
-        clearInterval(tick);
-        setTimeout(() => { dv.textContent = d.text; dr.replaceChildren(document.createTextNode(d.ref), Object.assign(document.createElement('small'), { textContent: 'KJV' })); dv.classList.remove('hide'); dr.classList.remove('hide'); }, 450);
-        setTimeout(runDemo, 6200);
-      }
-    }, 320);
-  }
-  if (!reduced) setTimeout(runDemo, 5000);
+    }
+    function enter(b) {
+      timers.forEach(clearTimeout); timers = [];
+      const d = b.dataset;
+      stage.dataset.place = d.place; stage.dataset.view = d.base;
+      stage.toggleAttribute('data-live', 'live' in d);
+      ['wired', 'stand'].forEach((c) => stage.classList.toggle(c, b.classList.contains(c)));
+      go.forEach((a) => { if (a.dataset.go === d.place) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
+      key.textContent = d.key || ''; key.classList.toggle('on', !!d.key);
+      bubble.replaceChildren();
+      let t = 350;
+      if (d.say) {
+        const list = d.say.split(' ');
+        list.forEach((w, i) => { later(() => words(list, i + 1, +d.from), t); t += 170; });
+        t += 250;
+      } else if (d.key) t = 900;
+      later(() => { stage.dataset.view = d.view; }, t);
+    }
+    let queued = false;
+    function look() {
+      queued = false;
+      const h = window.innerHeight, top = phone.matches ? stage.getBoundingClientRect().bottom : 0;
+      const line = phone.matches ? top + (h - top) * 0.4 : h * 0.55;
+      let hit = beats[0];
+      for (const b of beats) if (b.getBoundingClientRect().top <= line) hit = b;
+      if (hit !== now) { now = hit; enter(hit); }
+    }
+    const ask = () => { if (!queued) { queued = true; requestAnimationFrame(look); } };
+    addEventListener('scroll', ask, { passive: true }); addEventListener('resize', ask); look();
+  })();
 
   // copy buttons
   function copyText(t, btn) {
